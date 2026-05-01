@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FX-Master | Student Currency Simulator</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-main: #2d3436;
+            --accent: #0984e3;
+            --success: #00b894;
+            --danger: #d63031;
+            --warning: #fdcb6e;
+            --border: #dfe6e9;
+            --overlay: rgba(0,0,0,0.8);
+        }
+
+        [data-theme='dark'] {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-main: #dfe6e9;
+            --border: #333;
+            --overlay: rgba(0,0,0,0.9);
+        }
+
+        * { box-sizing: border-box; transition: all 0.3s ease; }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        /* Welcome Screen Styling */
+        .welcome-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--overlay);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(8px);
+        }
+
+        .welcome-card {
+            background: var(--card-bg);
+            padding: 3rem;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 500px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            border: 1px solid var(--accent);
+        }
+
+        .container { max-width: 1000px; margin: 0 auto; }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1.5fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+
+        .card {
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+            border: 1px solid var(--border);
+        }
+
+        .stat-card {
+            text-align: center;
+            background: linear-gradient(135deg, var(--accent), #6c5ce7);
+            color: white;
+            padding: 1.5rem;
+        }
+
+        .form-group { margin-bottom: 1.5rem; }
+        label { display: block; margin-bottom: 0.5rem; font-weight: 600; }
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--card-bg);
+            color: var(--text-main);
+        }
+
+        button {
+            cursor: pointer;
+            padding: 12px 20px;
+            border-radius: 8px;
+            border: none;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .btn-primary { background: var(--accent); color: white; width: 100%; }
+        .btn-market { background: var(--warning); color: #2d3436; margin-top: 10px;}
+        .btn-reset { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+        .btn-start { background: var(--success); color: white; padding: 15px 40px; font-size: 1.1rem; margin-top: 20px; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
+
+        .alert {
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .alert-warning { background: rgba(253, 203, 110, 0.2); color: var(--warning); border: 1px solid var(--warning); }
+
+        .history-list { max-height: 400px; overflow-y: auto; }
+        .profit { color: var(--success); font-weight: bold; }
+        .loss { color: var(--danger); font-weight: bold; }
+
+        .theme-toggle { font-size: 1.5rem; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <!-- Welcome Screen -->
+    <div v-if="showWelcome" class="welcome-screen">
+        <div class="welcome-card">
+            <i class="fas fa-university" style="font-size: 4rem; color: var(--accent); margin-bottom: 20px;"></i>
+            <h2>Welcome to FX-Master</h2>
+            <p>Economics Student Edition</p>
+            <p style="color: #636e72; font-size: 0.9rem;">
+                Practice real-world currency conversions, track your transaction history, 
+                and navigate market fluctuations in a risk-free environment.
+            </p>
+            <button @click="showWelcome = false" class="btn-start">Start Trading</button>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-chart-line"></i> FX-Master</h1>
+            <div style="display: flex; gap: 15px; align-items: center;">
+                <i @click="toggleTheme" :class="isDark ? 'fas fa-sun' : 'fas fa-moon'" class="theme-toggle"></i>
+                <button @click="resetPortfolio" class="btn-reset">Reset Portfolio</button>
+            </div>
+        </header>
+
+        <div class="grid">
+            <aside>
+                <div class="card stat-card">
+                    <h3>Total P/L (Fees Incurred)</h3>
+                    <h2 style="color: white">
+                        ${{ totalPL.toFixed(2) }}
+                    </h2>
+                    <button @click="fluctuateMarket" class="btn-market">
+                        <i class="fas fa-bolt"></i> Fluctuate Market (±5%)
+                    </button>
+                </div>
+
+                <div class="card" style="margin-top: 20px;">
+                    <h3>Live Rates (Base USD)</h3>
+                    <table>
+                        <tr v-for="(rate, currency) in rates" :key="currency">
+                            <td><strong>{{ currency }}</strong></td>
+                            <td>{{ rate.toFixed(4) }}</td>
+                        </tr>
+                    </table>
+                </div>
+            </aside>
+
+            <main>
+                <div class="card">
+                    <h3>Exchange Engine</h3>
+                    <div class="form-group">
+                        <label>Amount to Convert</label>
+                        <input type="number" v-model.number="amount" placeholder="Enter amount...">
+                    </div>
+
+                    <div style="display: flex; gap: 10px;">
+                        <div class="form-group" style="flex: 1;">
+                            <label>From</label>
+                            <select v-model="fromCurr">
+                                <option v-for="c in currencies" :value="c">{{ c }}</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="flex: 1;">
+                            <label>To</label>
+                            <select v-model="toCurr">
+                                <option v-for="c in currencies" :value="c">{{ c }}</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div v-if="calculation" style="margin-bottom: 20px; padding: 15px; background: var(--bg-color); border-radius: 8px;">
+                        <p>Market Rate: 1 {{ fromCurr }} = {{ (rates[toCurr]/rates[fromCurr]).toFixed(4) }} {{ toCurr }}</p>
+                        <p>Dynamic Fee: {{ calculation.feePercent }}% ({{ toCurr }} {{ calculation.feeAmount }})</p>
+                        <h2 style="margin: 0;">You Get: {{ toCurr }} {{ calculation.finalAmount }}</h2>
+                        
+                        <div v-if="calculation.feePercent > 1.5" class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle"></i> Caution: Fees are currently high (>1.5%)
+                        </div>
+                    </div>
+
+                    <button @click="executeTrade" class="btn-primary" :disabled="!amount || amount <= 0">Execute Trade</button>
+                </div>
+
+                <div class="card" style="margin-top: 20px;">
+                    <h3>Transaction History</h3>
+                    <div class="history-list">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Pair</th>
+                                    <th>Input</th>
+                                    <th>Output</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="tx in history" :key="tx.id">
+                                    <td style="font-size: 0.75rem;">{{ tx.date }}</td>
+                                    <td>{{ tx.from }}/{{ tx.to }}</td>
+                                    <td>{{ tx.amount }}</td>
+                                    <td>{{ tx.result }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+</div>
+
+<script>
+    const { createApp, ref, computed } = Vue;
+
+    createApp({
+        setup() {
+            const showWelcome = ref(true);
+            const isDark = ref(false);
+            const currencies = ['USD', 'EUR', 'GBP', 'JPY', 'CAD'];
+            const amount = ref(0);
+            const fromCurr = ref('USD');
+            const toCurr = ref('EUR');
+            const history = ref(JSON.parse(localStorage.getItem('fx_history') || '[]'));
+            
+            const rates = ref({
+                USD: 1.0,
+                EUR: 0.92,
+                GBP: 0.79,
+                JPY: 151.42,
+                CAD: 1.35
+            });
+
+            const toggleTheme = () => {
+                isDark.value = !isDark.value;
+                document.documentElement.setAttribute('data-theme', isDark.value ? 'dark' : 'light');
+            };
+
+            const calculation = computed(() => {
+                if (!amount.value || fromCurr.value === toCurr.value) return null;
+                const amountInUSD = amount.value / rates.value[fromCurr.value];
+                const rawConverted = amountInUSD * rates.value[toCurr.value];
+                const feePercent = (Math.random() * (2 - 0.5) + 0.5).toFixed(2);
+                const feeAmount = (rawConverted * (feePercent / 100)).toFixed(2);
+                const finalAmount = (rawConverted - feeAmount).toFixed(2);
+                return { feePercent, feeAmount, finalAmount };
+            });
+
+            const executeTrade = () => {
+                if (!calculation.value) return;
+                const transaction = {
+                    id: Date.now(),
+                    date: new Date().toLocaleTimeString(),
+                    from: fromCurr.value,
+                    to: toCurr.value,
+                    amount: amount.value,
+                    result: calculation.value.finalAmount,
+                    fee: calculation.value.feeAmount
+                };
+                history.value.unshift(transaction);
+                localStorage.setItem('fx_history', JSON.stringify(history.value));
+                amount.value = 0;
+            };
+
+            const fluctuateMarket = () => {
+                Object.keys(rates.value).forEach(curr => {
+                    if (curr === 'USD') return;
+                    const change = 1 + (Math.random() * 0.1 - 0.05);
+                    rates.value[curr] *= change;
+                });
+            };
+
+            const totalPL = computed(() => {
+                return history.value.reduce((acc, tx) => acc - parseFloat(tx.fee), 0);
+            });
+
+            const resetPortfolio = () => {
+                if(confirm("Clear all transaction history?")) {
+                    history.value = [];
+                    localStorage.removeItem('fx_history');
+                }
+            };
+
+            return {
+                showWelcome, isDark, currencies, amount, fromCurr, toCurr, rates,
+                history, calculation, totalPL,
+                toggleTheme, executeTrade, fluctuateMarket, resetPortfolio
+            };
+        }
+    }).mount('#app');
+</script>
+
+</body>
+</html>
